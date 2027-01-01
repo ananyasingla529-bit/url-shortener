@@ -8,6 +8,9 @@ const ALPHABET = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789
 // Let the app read JSON sent in a request
 app.use(express.json());
 
+// Serve the web page from the "public" folder
+app.use(express.static(require('path').join(__dirname, 'public')));
+
 // Turn a number into a Base62 code, for example 125 -> "cb"
 function toBase62(number) {
   let code = '';
