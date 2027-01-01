@@ -82,8 +82,13 @@ app.post('/shorten', rateLimit, async (req, res) => {
 
 const CACHE_SECONDS = 24 * 60 * 60; // TTL: 24 hours
 
+// Switches for load testing
+const USE_CACHE = process.env.USE_CACHE !== 'off';
+const SHOW_LOG = process.env.SHOW_LOG !== 'off';
+
 // Read from Redis. If Redis is down, behave like a cache miss.
 async function getFromCache(code) {
+  if (!USE_CACHE) return null;
   try {
     return await redis.get(`url:${code}`);
   } catch {
@@ -93,6 +98,7 @@ async function getFromCache(code) {
 
 // Save in Redis. If Redis is down, skip it.
 async function saveToCache(code, longUrl) {
+  if (!USE_CACHE) return;
   try {
     await redis.set(`url:${code}`, longUrl, { EX: CACHE_SECONDS });
   } catch {
@@ -107,12 +113,12 @@ app.get('/:code', async (req, res) => {
   // 1. Look in Redis first
   const cachedUrl = await getFromCache(code);
   if (cachedUrl) {
-    console.log(`HIT  ${code}`);
+    if (SHOW_LOG) console.log(`HIT  ${code}`);
     return res.redirect(302, cachedUrl);
   }
 
   // 2. Not in Redis, so ask PostgreSQL
-  console.log(`MISS ${code}`);
+  if (SHOW_LOG) console.log(`MISS ${code}`);
   const result = await pool.query(
     'SELECT long_url FROM urls WHERE short_code = $1',
     [code]
@@ -131,5 +137,5 @@ app.get('/:code', async (req, res) => {
 
 app.listen(PORT, (error) => {
   if (error) throw error;
-  console.log(`Server running at http://localhost:${PORT}`);
+  console.log(`Server running at http://localhost:${PORT} (cache ${USE_CACHE ? 'on' : 'off'})`);
 });
